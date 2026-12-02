@@ -1526,7 +1526,7 @@
 
             <input type="text" id="authNickname" class="field" placeholder="Nick (3-20 znaków)" style="display: none;">
             <input type="email" id="authEmail" class="field" placeholder="Email">
-            <input type="password" id="authPassword" class="field" placeholder="Hasło (min. 6 znaków)">
+            <input type="password" id="authPassword" class="field" placeholder="Hasło (min. 8 znaków)">
 
             <p id="authForgotWrap" style="text-align: right; margin: 0 0 5px;">
                 <a href="#" onclick="setAuthMode('forgot'); return false;" style="font-size: 13px;">Nie pamiętasz hasła?</a>
@@ -1547,7 +1547,7 @@
     <div id="newPasswordModal" class="modal">
         <div class="modal-content" style="max-width: 380px;">
             <h2>🔑 Ustaw nowe hasło</h2>
-            <input type="password" id="resetPassword" class="field" placeholder="Nowe hasło (min. 6 znaków)">
+            <input type="password" id="resetPassword" class="field" placeholder="Nowe hasło (min. 8 znaków)">
             <input type="password" id="resetPasswordRepeat" class="field" placeholder="Powtórz nowe hasło">
             <p id="resetError" class="form-message error"></p>
             <button class="btn-primary" onclick="saveNewPassword()">Zapisz nowe hasło</button>
@@ -1601,7 +1601,7 @@
             <!-- Zmiana hasła -->
             <label class="settings-label" for="currentPassword">Zmień hasło</label>
             <input type="password" id="currentPassword" class="field" placeholder="Obecne hasło">
-            <input type="password" id="newPassword" class="field" placeholder="Nowe hasło (min. 6 znaków)">
+            <input type="password" id="newPassword" class="field" placeholder="Nowe hasło (min. 8 znaków)">
             <input type="password" id="newPasswordRepeat" class="field" placeholder="Powtórz nowe hasło">
             <p id="passwordMessage" class="form-message"></p>
             <button class="btn-primary" onclick="changePassword()">Zmień hasło</button>
@@ -1665,6 +1665,6 @@
 
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="app.js?v=11"></script>
+    <script src="app.js?v=12"></script>
 </body>
 </html>
