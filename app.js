@@ -72,17 +72,13 @@ function createColoredIcon(color) {
         iconAnchor: [12, 25]
     });
 }
-
-// zabezpieczenie przed wstrzyknięciem HTML
 function safeText(text) {
     const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    div.textContent = text ?? '';
+    return div.innerHTML.replace(/"/g, '&quot;');
 }
-
-// jak safeText, ale też do użycia w onclick='...'
-function escapeHtml(text) {
-    return safeText(text).replace(/'/g, '\\\'');
+function safeUrl(url) {
+    return /^https:\/\//.test(url || '') ? safeText(url) : '';
 }
 // Odmiana: 1 miejsce, 2 miejsca, 5 miejsc
 function plural(n, one, few, many) {
@@ -173,12 +169,14 @@ async function loadPlaces() {
 function buildPopup(place) {
     const color = getCategoryColor(place.category);
     const isMine = currentUser && place.userId === currentUser.id;
+    const cover = safeUrl(place.albumImage);
+    const link = safeUrl(place.spotifyUrl);
 
     return `
         <div>
             <div class="cover-wrap">
-                ${place.albumImage
-                    ? `<img src="${place.albumImage}" alt="Okładka">`
+                ${cover
+                    ? `<img src="${cover}" alt="Okładka">`
                     : `<div class="cover-placeholder">🎵</div>`}
                 <button class="cover-play" id="play-btn-${place.id}"
                         onclick="togglePlacePreview(${place.id})" title="Odtwórz fragment">▶</button>
@@ -189,11 +187,11 @@ function buildPopup(place) {
 
             <span style="background: ${color}; color: white; padding: 3px 8px;
                   border-radius: 5px; font-size: 12px; display: inline-block;
-                  margin-top: 5px; margin-bottom: 8px;">${getCategoryIcon(place.category)} ${place.category}</span>
+                  margin-top: 5px; margin-bottom: 8px;">${getCategoryIcon(place.category)} ${safeText(place.category)}</span>
 
             <p style="margin-top: 8px; margin-bottom: 10px;">${safeText(place.description || '')}</p>
 
-            ${place.spotifyUrl ? `
+            ${link ? `
                 <a href="${place.spotifyUrl}" target="_blank"
                    style="display: block; text-align: center; background: #1DB954; color: white;
                           padding: 8px 15px; border-radius: 5px; text-decoration: none;
@@ -587,6 +585,8 @@ function stopPreview(el) {
     if (el) el.classList.remove('playing');
 }
 
+let foundTracks = [];
+
 function displaySpotifyResults(tracks) {
     if (!tracks || tracks.length === 0) {
         spotifyResults.innerHTML = '<div style="padding: 12px; text-align: center; color: #666;">Nie znaleziono utworów</div>';
@@ -594,12 +594,15 @@ function displaySpotifyResults(tracks) {
         return;
     }
 
-    spotifyResults.innerHTML = tracks.map(track => `
+    // zapamiętujemy wyniki, a kliknięcie przekazuje tylko numer utworu
+    foundTracks = tracks;
+
+    spotifyResults.innerHTML = tracks.map((track, i) => `
         <div class="spotify-result-item"
-             onmouseenter="playPreview('${track.preview_url || ''}', this)"
+             onmouseenter="playPreview(foundTracks[${i}].preview_url, this)"
              onmouseleave="stopPreview(this)"
-             onclick="selectSpotifyTrack('${track.id}', '${escapeHtml(track.name)}', '${escapeHtml(track.artist)}', '${track.spotify_url}', '${track.image || ''}', '${track.preview_url || ''}')">
-            ${track.image ? `<img src="${track.image}" class="spotify-result-image" alt="Okładka">` : '<div class="spotify-result-image" style="background: #ddd;"></div>'}
+             onclick="selectSpotifyTrack(${i})">
+            ${track.image ? `<img src="${safeUrl(track.image)}" class="spotify-result-image" alt="Okładka">` : '<div class="spotify-result-image" style="background: #ddd;"></div>'}
             <div class="spotify-result-info">
                 <div class="spotify-result-title">${safeText(track.name)}</div>
                 <div class="spotify-result-artist">${safeText(track.artist)}</div>
@@ -611,14 +614,15 @@ function displaySpotifyResults(tracks) {
     spotifyResults.classList.add('show');
 }
 
-function selectSpotifyTrack(id, name, artist, spotifyUrl, image, previewUrl) {
+function selectSpotifyTrack(i) {
+    const track = foundTracks[i];
     stopPreview();
-    document.getElementById('songTitle').value = `${name} - ${artist}`;
-    document.getElementById('artist').value = artist;
-    document.getElementById('spotifyUrl').value = spotifyUrl;
-    document.getElementById('albumImage').value = image;
-    document.getElementById('previewUrl').value = previewUrl;
-    document.getElementById('trackId').value = id;
+    document.getElementById('songTitle').value = `${track.name} - ${track.artist}`;
+    document.getElementById('artist').value = track.artist;
+    document.getElementById('spotifyUrl').value = track.spotify_url || '';
+    document.getElementById('albumImage').value = track.image || '';
+    document.getElementById('previewUrl').value = track.preview_url || '';
+    document.getElementById('trackId').value = track.id;
 
     spotifyResults.classList.remove('show');
     spotifyResults.innerHTML = '';
@@ -887,9 +891,9 @@ document.addEventListener('click', (e) => {
 });
 
 
-// Losowe miejsce
+// Losowe miejsce (spośród aktualnie widocznych)
 function randomPlace() {
-    if (allPlaces.length === 0) {
+    if (lastShownPlaces.length === 0) {
         showToast('Brak miejsc na mapie', '🎲');
         return;
     }
@@ -898,7 +902,7 @@ function randomPlace() {
     diceModal.classList.add('show');
 
     setTimeout(() => {
-        const place = allPlaces[Math.floor(Math.random() * allPlaces.length)];
+        const place = lastShownPlaces[Math.floor(Math.random() * lastShownPlaces.length)];
 
         diceModal.classList.remove('show');
         map.flyTo([place.lat, place.lng], 16, { duration: 1.5, easeLinearity: 0.5 });
@@ -916,7 +920,6 @@ function randomPlace() {
         }, 1500);
     }, 2000);
 }
-
 
 // Tryb jasny / nocny
 const themeToggle = document.getElementById('themeToggle');
@@ -1267,7 +1270,7 @@ function translateAuthError(message) {
     if (message.includes('Database error saving new user')) return 'Ten nick jest już zajęty';
     if (message.includes('Invalid login credentials')) return 'Nieprawidłowy email lub hasło';
     if (message.includes('already registered')) return 'Konto z tym emailem już istnieje';
-    if (message.includes('at least 6 characters')) return 'Hasło musi mieć co najmniej 6 znaków';
+    if (message.includes('should be at least')) return 'Hasło musi mieć co najmniej 8 znaków';
     if (message.includes('valid email') || message.includes('invalid format')) return 'Podaj poprawny adres email';
     if (message.includes('rate limit')) return 'Za dużo prób. Spróbuj za chwilę';
     return 'Coś poszło nie tak. Spróbuj ponownie';
@@ -1297,6 +1300,7 @@ function showAuthSplash(icon, title, text, duration = 1800) {
 
 // nowe hasło po wejściu z linku w mailu
 async function saveNewPassword() {
+    if (pass.length < 8) return showError('Hasło musi mieć co najmniej 8 znaków');
     const pass = document.getElementById('resetPassword').value;
     const repeat = document.getElementById('resetPasswordRepeat').value;
     const errorEl = document.getElementById('resetError');
@@ -1497,6 +1501,10 @@ async function changeNickname() {
 }
 
 async function changePassword() {
+        if (newPass.length < 8) {
+        showSettingsMessage('passwordMessage', 'Nowe hasło musi mieć co najmniej 8 znaków', false);
+        return;
+    }
     const currentInput = document.getElementById('currentPassword');
     const newInput = document.getElementById('newPassword');
     const repeatInput = document.getElementById('newPasswordRepeat');
